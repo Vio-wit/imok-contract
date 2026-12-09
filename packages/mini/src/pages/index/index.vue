@@ -12,6 +12,18 @@
 
     <view class="studio">
       <view v-if="!printMode" class="panel">
+        <view class="tabs">
+          <view
+            v-for="t in templates"
+            :key="t.id"
+            class="tab"
+            :class="{ 'is-active': t.id === currentId }"
+            @click="selectTemplate(t.id)"
+          >
+            {{ t.name }}
+          </view>
+        </view>
+
         <view class="panel-head">
           <view class="panel-title">{{ doc.name }}</view>
           <view class="panel-sub">{{ doc.summary }}</view>
@@ -72,15 +84,16 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import ContractSheet from '../../components/ContractSheet.vue'
-import { dewydCheckin } from '../../templates/dewyd'
+import { templates, findTemplate } from '../../templates'
 import { initialValues } from '../../lib/format'
 import type { ContractValues } from '../../lib/types'
 
-const doc = ref(dewydCheckin)
-const values = reactive<ContractValues>(initialValues(dewydCheckin))
+const currentId = ref(templates[0].id)
+const doc = computed(() => findTemplate(currentId.value))
+const values = reactive<ContractValues>({})
 
 const printMode = ref(false)
 const statusMsg = ref('')
@@ -91,9 +104,28 @@ const statusBarHeight = ref(0)
 statusBarHeight.value = uni.getSystemInfoSync().statusBarHeight || 0
 // #endif
 
-/** 服务端渲染 PDF 时用：/?print=1&d=<encodeURIComponent(json)> */
+function resetValues(templateId: string) {
+  const template = findTemplate(templateId)
+  for (const key of Object.keys(values)) delete values[key]
+  Object.assign(values, initialValues(template))
+}
+
+resetValues(currentId.value)
+
+function selectTemplate(id: string) {
+  if (id === currentId.value) return
+  currentId.value = id
+  resetValues(id)
+  statusMsg.value = ''
+}
+
+/** 服务端渲染 PDF 时用：/?print=1&t=<模板id>&d=<encodeURIComponent(json)> */
 onLoad((options: any) => {
   if (!options) return
+  if (options.t && findTemplate(String(options.t)).id === String(options.t)) {
+    currentId.value = String(options.t)
+    resetValues(currentId.value)
+  }
   if (options.print === '1') printMode.value = true
   if (options.d) {
     const parsed = parsePayload(String(options.d))
@@ -120,12 +152,16 @@ function onDateChange(key: string, e: any) {
 
 /** 示例数据全部为虚构值，仅用于看版式，不代表任何真实客户 */
 function fillSample() {
+  const partner =
+    doc.value.id === 'dewyd-checkin'
+      ? { hospitalKo: '샘플의원', hospitalZh: 'SAMPLE CLINIC' }
+      : { partnerKo: '샘플스토어', partnerZh: 'SAMPLE STORE' }
+
   Object.assign(values, {
     creatorName: '李佳',
     accountName: 'jia_daily',
     contact: '010-0000-0000\njia_daily（微信号）',
-    hospitalKo: '샘플의원',
-    hospitalZh: 'SAMPLE CLINIC',
+    ...partner,
     visitDate: '2026-12-05',
     agreeDate: '2026-12-05',
     confirmDate: '',
@@ -257,12 +293,35 @@ function downloadPdf() {
   box-sizing: border-box;
   background: #fff;
   border-radius: 10px;
-  padding: 18px;
+  padding: 16px 18px 18px;
   box-shadow: 0 1px 3px rgba(20, 24, 29, 0.08);
 }
 
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #eef1f5;
+  margin-bottom: 14px;
+}
+
+.tab {
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #5b6774;
+  background: #f2f4f7;
+  border-radius: 6px;
+}
+
+.tab.is-active {
+  color: #fff;
+  background: #2f6cd0;
+}
+
 .panel-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   color: #14181d;
 }

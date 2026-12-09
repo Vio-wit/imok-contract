@@ -173,5 +173,3 @@ export const dewydCheckin: ContractDocument = {
     },
   ],
 }
-
-export const templates: ContractDocument[] = [dewydCheckin]

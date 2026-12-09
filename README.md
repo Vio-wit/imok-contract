@@ -62,9 +62,11 @@ pnpm dev:mp      # 产物在 packages/mini/dist/dev/mp-weixin
 packages/
   mini/
     src/
-      pages/index/index.vue      工作台：左填表、右 A4 预览
+      pages/index/index.vue      工作台：模板切换、左填表、右 A4 预览
       components/ContractSheet   纸张渲染（view + flex，小程序不支持 table）
-      templates/dewyd.ts         DEWYD 确认书模板
+      templates/index.ts         模板注册表：templates 数组 + findTemplate()
+      templates/dewyd.ts         DEWYD 皮肤科体验团确认书（1:1 复刻）
+      templates/brandCollab.ts   品牌合作确认书（通用，服装/零售/餐饮等）
       lib/types.ts               文档模型
       lib/format.ts              日期格式化、字段插值
   server/
@@ -73,6 +75,25 @@ packages/
 templates/                       规划中：模板改为 JSON，改模板不发版
 docs/                            来源、环境、上线准备
 ```
+
+## 模板
+
+当前两套，工作台顶部标签切换：
+
+| id | 名称 | 适用场景 | 版式 |
+| --- | --- | --- | --- |
+| `dewyd-checkin` | DEWYD 体验团确认书 | 韩国皮肤科/医美机构 × 中国达人 | `dewyd`，8.5pt / 行距 1.38 / 内边距 13·14·12mm，与原件 1:1 |
+| `brand-collab` | 品牌合作确认书 | 服装、零售、餐饮等非医疗机构 | `default`，同样的 A4 骨架，通篇用「品牌 / 合作」代替「医院 / 项目」 |
+
+**两套是独立模板，不是同一套加开关。** DEWYD 那套的「병원 / 시술」贯穿标题、条款、签署栏，做成参数会把 1:1 版式改坏；跨行业另起一套更干净，也避免改医疗版时误伤已签署过的样式。
+
+新增一套模板只需三步，不碰渲染层：
+
+1. 在 `packages/mini/src/templates/` 下新建 `xxx.ts`，导出 `ContractDocument`（`id` / `name` / `summary` / `layout` / `fields` / `blocks`）
+2. 在 `templates/index.ts` 的 `templates` 数组里加进去
+3. 跑 `pnpm dev:h5` 看版式；`layout` 决定用哪套字号与间距 preset
+
+工作台里模板切到别的会清空已填内容重新初始化，不会把 A 模板的值带进 B 模板。
 
 ## 与 imok-platform 的关系
 
@@ -84,10 +105,12 @@ docs/                            来源、环境、上线准备
 
 ## 当前进度
 
-- 已跑通：H5 工作台，填表 → 单页 A4 预览 → 「下载 PDF」服务端生成并下载
+- 已跑通：H5 工作台，模板切换 → 填表 → 单页 A4 预览 → 「下载 PDF」服务端生成并下载
+- 已跑通：两套模板（DEWYD 1:1 / 通用品牌合作）各自出单页 PDF，服务端按 `templateId` 选模板
 - 已跑通：小程序编译（`dist/build/mp-weixin` 可被微信开发者工具导入）
 - 已对齐：纸张 210×297mm、内边距 13/14/12mm、正文 8.5pt、行距 1.38，与原件并排比对一致
 - 实测：服务端产物 1 页、文字可提取（矢量，非位图）、`X-Sheet-Pages: 1.00`
+- 待校对：`brand-collab` 的韩文条款按医疗版句式改写而来，未经母语者过目
 - 未验证：小程序端下载（需 AppID 与开发者工具，代码已写）
 - 未做：模板 JSON 化、模板版本快照、多语言扩展
 

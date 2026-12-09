@@ -65,7 +65,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     const values = payload.values || {}
-    const url = `${WEB_BASE}?print=1&d=${encodeURIComponent(JSON.stringify(values))}`
+    const templateId = payload.templateId || ''
+    const url =
+      `${WEB_BASE}?print=1&t=${encodeURIComponent(templateId)}` +
+      `&d=${encodeURIComponent(JSON.stringify(values))}`
 
     let page
     try {
