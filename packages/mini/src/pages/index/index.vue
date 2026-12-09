@@ -164,8 +164,17 @@ function loadSavedText(template: ContractDocument) {
     saved = null
   }
   if (!saved || typeof saved !== 'object') return
+  let changed = false
   for (const key of keys) {
-    if (typeof saved[key] === 'string') values[key] = saved[key]
+    if (typeof saved[key] !== 'string') continue
+    values[key] = saved[key]
+    const field = template.fields.find((f) => f.key === key)
+    if (saved[key] !== (field?.defaultValue ?? '')) changed = true
+  }
+  // 有自己改过的文案，就把那一组默认展开，省得每次都要点
+  if (changed) {
+    const group = template.fields.find((f) => f.group)?.group
+    if (group) openGroups[group] = true
   }
 }
 
