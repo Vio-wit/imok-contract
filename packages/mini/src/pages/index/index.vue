@@ -1,6 +1,6 @@
 <template>
-  <view class="page">
-    <view class="topbar" :style="{ paddingTop: statusBarHeight + 'px' }">
+  <view class="page" :class="{ 'is-print': printMode }">
+    <view v-if="!printMode" class="topbar" :style="{ paddingTop: statusBarHeight + 'px' }">
       <view class="topbar-inner">
         <view class="brand">
           <text class="brand-mark">IMOK</text>
@@ -11,7 +11,7 @@
     </view>
 
     <view class="studio">
-      <view class="panel" ref="panelRef">
+      <view v-if="!printMode" class="panel">
         <view class="panel-head">
           <view class="panel-title">{{ doc.name }}</view>
           <view class="panel-sub">{{ doc.summary }}</view>
@@ -54,12 +54,10 @@
 
         <view class="actions">
           <button class="btn btn-ghost" @click="fillSample">填示例</button>
-          <button class="btn btn-primary" @click="printSheet">打印 / 存 PDF</button>
+          <button class="btn btn-primary" @click="downloadPdf">下载 PDF</button>
         </view>
 
-        <!-- #ifndef H5 -->
-        <view class="hint">小程序内为预览态，导出 PDF 需接服务端渲染。</view>
-        <!-- #endif -->
+        <view class="hint" v-if="statusMsg">{{ statusMsg }}</view>
       </view>
 
       <view class="preview">
@@ -75,6 +73,7 @@
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import ContractSheet from '../../components/ContractSheet.vue'
 import { dewydCheckin } from '../../templates/dewyd'
 import { initialValues } from '../../lib/format'
@@ -83,11 +82,37 @@ import type { ContractValues } from '../../lib/types'
 const doc = ref(dewydCheckin)
 const values = reactive<ContractValues>(initialValues(dewydCheckin))
 
+const printMode = ref(false)
+const statusMsg = ref('')
+
 /** 小程序自定义导航栏需自己让出状态栏高度，H5 下为 0 */
 const statusBarHeight = ref(0)
 // #ifndef H5
 statusBarHeight.value = uni.getSystemInfoSync().statusBarHeight || 0
 // #endif
+
+/** 服务端渲染 PDF 时用：/?print=1&d=<encodeURIComponent(json)> */
+onLoad((options: any) => {
+  if (!options) return
+  if (options.print === '1') printMode.value = true
+  if (options.d) {
+    const parsed = parsePayload(String(options.d))
+    if (parsed) Object.assign(values, parsed)
+  }
+})
+
+function parsePayload(raw: string): ContractValues | null {
+  const candidates = [raw, decodeURIComponent(raw)]
+  for (const text of candidates) {
+    try {
+      const obj = JSON.parse(text)
+      if (obj && typeof obj === 'object') return obj as ContractValues
+    } catch {
+      // 换下一种解码方式
+    }
+  }
+  return null
+}
 
 function onDateChange(key: string, e: any) {
   values[key] = e.detail.value
@@ -107,13 +132,63 @@ function fillSample() {
   })
 }
 
-function printSheet() {
+/** 服务端地址：本地开发指向本机 5181，部署后改这里 */
+const PDF_API = 'http://127.0.0.1:5181/api/pdf'
+
+function downloadPdf() {
   // #ifdef H5
-  window.print()
+  statusMsg.value = '正在生成…'
+  fetch(PDF_API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ templateId: doc.value.id, values }),
+  })
+    .then(async (res) => {
+      if (!res.ok) throw new Error(await res.text())
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${doc.value.id}-${values.creatorName || 'draft'}.pdf`
+      a.click()
+      URL.revokeObjectURL(url)
+      statusMsg.value = '已下载'
+    })
+    .catch((e) => {
+      statusMsg.value = '生成失败：' + String(e.message || e)
+    })
   // #endif
 
   // #ifndef H5
-  uni.showToast({ title: '小程序端暂不支持直接导出', icon: 'none' })
+  statusMsg.value = '正在生成…'
+  uni.request({
+    url: PDF_API,
+    method: 'POST',
+    data: { templateId: doc.value.id, values },
+    responseType: 'arraybuffer',
+    success: (res) => {
+      if (res.statusCode !== 200) {
+        statusMsg.value = '生成失败：' + res.statusCode
+        return
+      }
+      const fs = uni.getFileSystemManager()
+      const filePath = `${uni.env.USER_DATA_PATH}/${doc.value.id}.pdf`
+      fs.writeFile({
+        filePath,
+        data: res.data as ArrayBuffer,
+        success: () => {
+          uni.openDocument({ filePath, fileType: 'pdf', showMenu: true })
+          statusMsg.value = '已生成'
+        },
+        fail: (err) => {
+          statusMsg.value = '写入失败：' + err.errMsg
+        },
+      })
+    },
+    fail: (err) => {
+      statusMsg.value = '请求失败：' + err.errMsg
+    },
+  })
   // #endif
 }
 </script>
@@ -308,6 +383,39 @@ function printSheet() {
   width: 210mm;
   transform: scale(0.82);
   transform-origin: top left;
+}
+
+/* 服务端取 PDF 时用的纯净纸张态 */
+.is-print {
+  display: block;
+  height: auto;
+  background: #fff;
+}
+
+.is-print .studio {
+  display: block;
+  padding: 0;
+  gap: 0;
+  height: auto;
+}
+
+.is-print .preview {
+  display: block;
+  height: auto;
+  overflow: visible;
+  padding: 0;
+  justify-content: flex-start;
+}
+
+.is-print .paper-wrap {
+  width: auto;
+  height: auto;
+  overflow: visible;
+  box-shadow: none;
+}
+
+.is-print .paper-scaler {
+  transform: none;
 }
 
 @media screen and (max-width: 1000px) {

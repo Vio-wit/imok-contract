@@ -1,0 +1,115 @@
+/**
+ * 合同 PDF 生成服务。
+ *
+ * 不重复实现版式：直接让 Chromium 打开 H5 工作台的「纯净纸张态」，
+ * 再执行 page.pdf()。这样服务端产物与网页预览的排版是同一份 CSS。
+ *
+ * 依赖本机已有的 Chromium（playwright-core 不自带浏览器）。
+ */
+const http = require('node:http')
+const { chromium } = require('playwright-core')
+
+const PORT = Number(process.env.PORT || 5181)
+const WEB_BASE = process.env.WEB_BASE || 'http://127.0.0.1:5180/'
+const CHROME_PATH =
+  process.env.CHROME_PATH ||
+  'C:/Users/32640/AppData/Local/ms-playwright/chromium-1255/chrome-win64/chrome.exe'
+
+let browserPromise = null
+
+function getBrowser() {
+  if (!browserPromise) {
+    browserPromise = chromium.launch({
+      executablePath: CHROME_PATH,
+      args: ['--font-render-hinting=none', '--disable-lcd-text'],
+    })
+  }
+  return browserPromise
+}
+
+function setCors(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+}
+
+async function readBody(req) {
+  const chunks = []
+  for await (const chunk of req) chunks.push(chunk)
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+const server = http.createServer(async (req, res) => {
+  setCors(res)
+
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204)
+    res.end()
+    return
+  }
+
+  if (req.method === 'GET' && req.url === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ ok: true }))
+    return
+  }
+
+  if (req.method === 'POST' && req.url === '/api/pdf') {
+    let payload
+    try {
+      payload = JSON.parse(await readBody(req))
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('invalid json')
+      return
+    }
+
+    const values = payload.values || {}
+    const url = `${WEB_BASE}?print=1&d=${encodeURIComponent(JSON.stringify(values))}`
+
+    let page
+    try {
+      const browser = await getBrowser()
+      page = await browser.newPage({ viewport: { width: 1200, height: 1600 } })
+      await page.goto(url, { waitUntil: 'networkidle', timeout: 60000 })
+      await page.waitForTimeout(600)
+
+      const overflow = await page.evaluate(() => {
+        const sheet = document.querySelector('.sheet')
+        if (!sheet) return null
+        const h = sheet.getBoundingClientRect().height
+        return { heightPx: h, pages: h / (297 * 96 / 25.4) }
+      })
+
+      const pdf = await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        margin: { top: '0', right: '0', bottom: '0', left: '0' },
+      })
+
+      res.writeHead(200, {
+        'Content-Type': 'application/pdf',
+        'Content-Length': pdf.length,
+        'X-Sheet-Pages': overflow ? overflow.pages.toFixed(2) : 'unknown',
+      })
+      res.end(pdf)
+      console.log(`[pdf] ${pdf.length} bytes, sheet=${overflow ? overflow.pages.toFixed(2) : '?'} page(s)`)
+    } catch (err) {
+      console.error('[pdf] failed:', err)
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('pdf failed: ' + String((err && err.message) || err))
+    } finally {
+      if (page) await page.close().catch(() => {})
+    }
+    return
+  }
+
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+  res.end('not found')
+})
+
+server.listen(PORT, '127.0.0.1', () => {
+  console.log(`contract pdf server: http://127.0.0.1:${PORT}`)
+  console.log(`renders from: ${WEB_BASE}`)
+  console.log(`chromium: ${CHROME_PATH}`)
+})

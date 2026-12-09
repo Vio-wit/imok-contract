@@ -6,15 +6,43 @@ IMOK 合同生成器。给团队内部用：选一套模板，填达人信息，
 
 ## 快速开始
 
+开两个终端：
+
 ```powershell
 pnpm install
-pnpm dev:h5      # 浏览器预览，http://127.0.0.1:5180
-pnpm dev:mp      # 编译小程序，产物在 packages/mini/dist/dev/mp-weixin
+
+# 终端 1：工作台
+pnpm dev:h5      # http://127.0.0.1:5180
+
+# 终端 2：PDF 服务
+pnpm dev:pdf     # http://127.0.0.1:5181
 ```
 
-H5 下点「打印 / 存 PDF」，或按 `Ctrl+P`，直接出 A4。
+打开 5180，填表，点「下载 PDF」即为服务端渲染产物（不是浏览器打印）。
 
-小程序端要先用微信开发者工具「导入项目」，目录选 `packages/mini/dist/dev/mp-weixin`。
+小程序：
+
+```powershell
+pnpm dev:mp      # 产物在 packages/mini/dist/dev/mp-weixin
+```
+
+用微信开发者工具「导入项目」，目录选 `dist/dev/mp-weixin`，并在详情里勾选「不校验合法域名」才能访问本地 PDF 服务。
+
+## PDF 怎么生成
+
+服务端不重复实现版式。它让 Chromium 打开工作台的纯净纸张态（`/?print=1&d=<json>`），再执行 `page.pdf()`。
+
+```
+填表 → POST /api/pdf { values }
+     → Chromium 打开 /?print=1&d=...
+     → 同一份 CSS 排版
+     → page.pdf() 返回 buffer
+     → 响应头 X-Sheet-Pages 报页数（1.00 = 单页）
+```
+
+好处：改版式只改 `ContractSheet.vue` 一处，网页预览、打印、服务端 PDF 三者永远一致。
+
+依赖本机已装的 Chromium（`playwright-core` 不自带浏览器），路径可用 `CHROME_PATH` 覆盖。
 
 ## 为什么单独一个仓库
 
@@ -39,8 +67,9 @@ packages/
       templates/dewyd.ts         DEWYD 确认书模板
       lib/types.ts               文档模型
       lib/format.ts              日期格式化、字段插值
+  server/
+    src/server.cjs               PDF 服务：Chromium 渲染同一份 CSS 后 page.pdf()
   core/                          规划中：把 types / format / 模板抽成共享包
-  server/                        规划中：Playwright 生成 PDF
 templates/                       规划中：模板改为 JSON，改模板不发版
 docs/                            来源、环境、上线准备
 ```
@@ -55,9 +84,12 @@ docs/                            来源、环境、上线准备
 
 ## 当前进度
 
-- 已跑通：H5 工作台，填表 → 单页 A4 预览 → 打印/存 PDF
+- 已跑通：H5 工作台，填表 → 单页 A4 预览 → 「下载 PDF」服务端生成并下载
+- 已跑通：小程序编译（`dist/build/mp-weixin` 可被微信开发者工具导入）
 - 已对齐：纸张 210×297mm、内边距 13/14/12mm、正文 8.5pt、行距 1.38，与原件并排比对一致
-- 未做：小程序端 PDF 导出（需服务端），模板 JSON 化，多语言扩展
+- 实测：服务端产物 1 页、文字可提取（矢量，非位图）、`X-Sheet-Pages: 1.00`
+- 未验证：小程序端下载（需 AppID 与开发者工具，代码已写）
+- 未做：模板 JSON 化、模板版本快照、多语言扩展
 
 ## 数据与脱敏
 

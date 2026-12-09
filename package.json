@@ -6,7 +6,9 @@
   "scripts": {
     "dev:h5": "pnpm --filter @imok/mini dev:h5",
     "dev:mp": "pnpm --filter @imok/mini dev:mp-weixin",
-    "build:h5": "pnpm --filter @imok/mini build:h5"
+    "dev:pdf": "node packages/server/src/server.cjs",
+    "build:h5": "pnpm --filter @imok/mini build:h5",
+    "build:mp": "pnpm --filter @imok/mini build:mp-weixin"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
