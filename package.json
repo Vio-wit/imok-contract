@@ -1,0 +1,19 @@
+{
+  "name": "imok-contract",
+  "private": true,
+  "version": "0.1.0",
+  "description": "IMOK 合同生成器：模板填表与中韩双语 PDF 输出",
+  "scripts": {
+    "dev:h5": "pnpm --filter @imok/mini dev:h5",
+    "dev:mp": "pnpm --filter @imok/mini dev:mp-weixin",
+    "build:h5": "pnpm --filter @imok/mini build:h5"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "@parcel/watcher",
+      "core-js",
+      "core-js-pure"
+    ]
+  }
+}

@@ -4,6 +4,18 @@ IMOK 合同生成器。给团队内部用：选一套模板，填达人信息，
 
 不面向达人注册，不做电子签名，不做审批流。
 
+## 快速开始
+
+```powershell
+pnpm install
+pnpm dev:h5      # 浏览器预览，http://127.0.0.1:5180
+pnpm dev:mp      # 编译小程序，产物在 packages/mini/dist/dev/mp-weixin
+```
+
+H5 下点「打印 / 存 PDF」，或按 `Ctrl+P`，直接出 A4。
+
+小程序端要先用微信开发者工具「导入项目」，目录选 `packages/mini/dist/dev/mp-weixin`。
+
 ## 为什么单独一个仓库
 
 从 `imok-platform` 拆出来，不继续放在里面。三个理由：
@@ -20,14 +32,18 @@ IMOK 合同生成器。给团队内部用：选一套模板，填达人信息，
 
 ```
 packages/
-  core/     模板 schema、i18n 字典、渲染逻辑、类型（纯 TS，不依赖框架）
-  mini/     uni-app 小程序
-  server/   PDF 生成（Playwright 执行 page.pdf）
-templates/  模板 JSON + 多语言文案（数据，不是代码）
-docs/       来源说明、环境、决策记录
+  mini/
+    src/
+      pages/index/index.vue      工作台：左填表、右 A4 预览
+      components/ContractSheet   纸张渲染（view + flex，小程序不支持 table）
+      templates/dewyd.ts         DEWYD 确认书模板
+      lib/types.ts               文档模型
+      lib/format.ts              日期格式化、字段插值
+  core/                          规划中：把 types / format / 模板抽成共享包
+  server/                        规划中：Playwright 生成 PDF
+templates/                       规划中：模板改为 JSON，改模板不发版
+docs/                            来源、环境、上线准备
 ```
-
-`core` 单独成包，是为了让小程序、PDF 服务、以及将来主站的 Web 版共用同一套渲染逻辑，`import` 即可，不复制。
 
 ## 与 imok-platform 的关系
 
@@ -37,11 +53,18 @@ docs/       来源说明、环境、决策记录
 
 详见 [docs/00-来源与迁移.md](docs/00-来源与迁移.md)。
 
-## 当前阶段
+## 当前进度
 
-骨架。能用的现状版本还在 `imok-platform` 的 `feat/contract-dewyd-1to1`：本地起 dev server 后打开 `/studio/contracts`，左填表右预览，`Ctrl+P` 出 PDF。
+- 已跑通：H5 工作台，填表 → 单页 A4 预览 → 打印/存 PDF
+- 已对齐：纸张 210×297mm、内边距 13/14/12mm、正文 8.5pt、行距 1.38，与原件并排比对一致
+- 未做：小程序端 PDF 导出（需服务端），模板 JSON 化，多语言扩展
+
+## 数据与脱敏
+
+本仓库公开。模板里的示例值、占位符全部为虚构（`李佳` / `SAMPLE CLINIC` / `010-0000-0000`），不含任何真实客户信息。真实的合同样例放在本地 `_preview/`，已在 `.gitignore` 中排除。
 
 ## 文档
 
 - [docs/00-来源与迁移.md](docs/00-来源与迁移.md) — 从哪来、搬了什么、什么没搬
 - [docs/01-开发环境与工具链.md](docs/01-开发环境与工具链.md) — 装什么、微信开发者工具怎么用、跑通顺序
+- [docs/02-小程序上线准备清单.md](docs/02-小程序上线准备清单.md) — 要不要发布、认证、备案、服务器选型与费用

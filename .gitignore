@@ -7,3 +7,6 @@ unpackage/
 *.log
 .DS_Store
 Thumbs.db
+
+# 本地预览与真实合同样例，含客户信息，禁止入库
+_preview/

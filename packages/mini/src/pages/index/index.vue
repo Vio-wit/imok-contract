@@ -1,0 +1,394 @@
+<template>
+  <view class="page">
+    <view class="topbar" :style="{ paddingTop: statusBarHeight + 'px' }">
+      <view class="topbar-inner">
+        <view class="brand">
+          <text class="brand-mark">IMOK</text>
+          <text class="brand-name">合同生成器</text>
+        </view>
+        <view class="meta">单页 A4 · 中韩对照</view>
+      </view>
+    </view>
+
+    <view class="studio">
+      <view class="panel" ref="panelRef">
+        <view class="panel-head">
+          <view class="panel-title">{{ doc.name }}</view>
+          <view class="panel-sub">{{ doc.summary }}</view>
+        </view>
+
+        <view v-for="field in doc.fields" :key="field.key" class="field">
+          <view class="field-label">
+            <text>{{ field.zh }}</text>
+            <text v-if="field.required" class="req">*</text>
+          </view>
+
+          <input
+            v-if="field.type === 'text'"
+            v-model="values[field.key]"
+            class="control"
+            :placeholder="field.placeholder || ''"
+            placeholder-class="ph-input"
+          />
+
+          <textarea
+            v-else-if="field.type === 'textarea'"
+            v-model="values[field.key]"
+            class="control control-area"
+            :placeholder="field.placeholder || ''"
+            placeholder-class="ph-input"
+            :auto-height="true"
+          />
+
+          <picker
+            v-else
+            mode="date"
+            :value="values[field.key]"
+            @change="onDateChange(field.key, $event)"
+          >
+            <view class="control date-box" :class="{ 'is-empty': !values[field.key] }">
+              {{ values[field.key] || '选择日期' }}
+            </view>
+          </picker>
+        </view>
+
+        <view class="actions">
+          <button class="btn btn-ghost" @click="fillSample">填示例</button>
+          <button class="btn btn-primary" @click="printSheet">打印 / 存 PDF</button>
+        </view>
+
+        <!-- #ifndef H5 -->
+        <view class="hint">小程序内为预览态，导出 PDF 需接服务端渲染。</view>
+        <!-- #endif -->
+      </view>
+
+      <view class="preview">
+        <view class="paper-wrap">
+          <view class="paper-scaler">
+            <ContractSheet :doc="doc" :values="values" />
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import ContractSheet from '../../components/ContractSheet.vue'
+import { dewydCheckin } from '../../templates/dewyd'
+import { initialValues } from '../../lib/format'
+import type { ContractValues } from '../../lib/types'
+
+const doc = ref(dewydCheckin)
+const values = reactive<ContractValues>(initialValues(dewydCheckin))
+
+/** 小程序自定义导航栏需自己让出状态栏高度，H5 下为 0 */
+const statusBarHeight = ref(0)
+// #ifndef H5
+statusBarHeight.value = uni.getSystemInfoSync().statusBarHeight || 0
+// #endif
+
+function onDateChange(key: string, e: any) {
+  values[key] = e.detail.value
+}
+
+/** 示例数据全部为虚构值，仅用于看版式，不代表任何真实客户 */
+function fillSample() {
+  Object.assign(values, {
+    creatorName: '李佳',
+    accountName: 'jia_daily',
+    contact: '010-0000-0000\njia_daily（微信号）',
+    hospitalKo: '샘플의원',
+    hospitalZh: 'SAMPLE CLINIC',
+    visitDate: '2026-12-05',
+    agreeDate: '2026-12-05',
+    confirmDate: '',
+  })
+}
+
+function printSheet() {
+  // #ifdef H5
+  window.print()
+  // #endif
+
+  // #ifndef H5
+  uni.showToast({ title: '小程序端暂不支持直接导出', icon: 'none' })
+  // #endif
+}
+</script>
+
+<style>
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: #eef1f5;
+}
+
+.topbar {
+  flex: 0 0 auto;
+  background: #fff;
+  border-bottom: 1px solid #e3e8ee;
+}
+
+.topbar-inner {
+  height: 52px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.brand-mark {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #2f6cd0;
+}
+
+.brand-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #14181d;
+}
+
+.meta {
+  font-size: 12px;
+  color: #8a96a3;
+}
+
+.studio {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 20px;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.panel {
+  flex: 0 0 350px;
+  width: 350px;
+  height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: #fff;
+  border-radius: 10px;
+  padding: 18px;
+  box-shadow: 0 1px 3px rgba(20, 24, 29, 0.08);
+}
+
+.panel-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #14181d;
+}
+
+.panel-sub {
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #6b7683;
+}
+
+.field {
+  margin-top: 13px;
+}
+
+.field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #3d454f;
+  margin-bottom: 5px;
+}
+
+.req {
+  margin-left: 3px;
+  color: #d9534f;
+}
+
+.control {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 9px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #14181d;
+  background: #f7f8fa;
+  border: 1px solid #dde2e8;
+  border-radius: 6px;
+}
+
+.control-area {
+  min-height: 68px;
+}
+
+.date-box {
+  display: flex;
+  align-items: center;
+  color: #14181d;
+}
+
+.date-box.is-empty {
+  color: #9aa4ae;
+}
+
+.ph-input {
+  color: #9aa4ae;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.btn {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  line-height: 34px;
+  height: 34px;
+  border-radius: 6px;
+  border: none;
+}
+
+.btn::after {
+  border: none;
+}
+
+.btn-primary {
+  background: #2f6cd0;
+  color: #fff;
+}
+
+.btn-ghost {
+  background: #f2f4f7;
+  color: #3d454f;
+}
+
+.hint {
+  margin-top: 12px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #8a96a3;
+}
+
+.preview {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-bottom: 20px;
+}
+
+/* scale 只改视觉不改占位，外层必须有等比例尺寸盒 */
+.paper-wrap {
+  flex: 0 0 auto;
+  width: 651px;
+  height: 921px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 4px 18px rgba(20, 24, 29, 0.12);
+}
+
+.paper-scaler {
+  width: 210mm;
+  transform: scale(0.82);
+  transform-origin: top left;
+}
+
+@media screen and (max-width: 1000px) {
+  .studio {
+    flex-direction: column;
+    padding: 12px;
+    gap: 14px;
+  }
+
+  .panel {
+    flex: none;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .preview {
+    height: auto;
+    overflow: visible;
+    justify-content: flex-start;
+  }
+
+  .paper-wrap {
+    width: 330px;
+    height: 467px;
+  }
+
+  .paper-scaler {
+    transform: scale(0.415);
+  }
+}
+</style>
+
+<style>
+/* #ifdef H5 */
+@page {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+
+  .page {
+    display: block;
+    height: auto;
+  }
+
+  .topbar {
+    display: none !important;
+  }
+
+  .studio {
+    display: block;
+    padding: 0;
+    gap: 0;
+  }
+
+  .panel {
+    display: none !important;
+  }
+
+  .preview {
+    display: block;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .paper-wrap {
+    width: auto;
+    height: auto;
+    overflow: visible;
+    box-shadow: none;
+  }
+
+  .paper-scaler {
+    transform: none;
+  }
+}
+/* #endif */
+</style>
