@@ -123,7 +123,7 @@ function flatten(row: GridCell[]): FlatCell[] {
 }
 
 function emptyCell(raw: string) {
-  return isEmptyCell(raw, props.values)
+  return isEmptyCell(raw, props.values, props.doc)
 }
 
 function lines(raw: string) {

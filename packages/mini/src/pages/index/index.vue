@@ -329,7 +329,12 @@ function downloadPdf() {
         return
       }
       const fs = uni.getFileSystemManager()
-      const filePath = `${uni.env.USER_DATA_PATH}/${doc.value.id}.pdf`
+      /**
+       * 文件名带时间戳：固定同名文件会被上一次打开的阅读器锁住，
+       * 第二次下载直接 EBUSY（实测 WPS 预览后复现）
+       */
+      const stamp = String(Date.now()).slice(-8)
+      const filePath = `${uni.env.USER_DATA_PATH}/${doc.value.id}-${stamp}.pdf`
       fs.writeFile({
         filePath,
         data: res.data as ArrayBuffer,

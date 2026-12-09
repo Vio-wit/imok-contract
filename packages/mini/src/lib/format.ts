@@ -36,10 +36,24 @@ export function interpolate(
   })
 }
 
+/** 只剩「标签:」没有值的残句，例如未填医院时的 `병원: ` */
+const LABEL_ONLY = /^[^:：\n]{1,24}[:：]\s*$/
+
+/** 去掉空标签残句后，这格还有没有真正的内容 */
+function meaningfulLines(raw: string, values: ContractValues, doc: ContractDocument): string[] {
+  return raw
+    .split('\n')
+    .map((line) => interpolate(line, values, doc, 'ko').trim())
+    .filter((line) => line.length > 0 && !LABEL_ONLY.test(line))
+}
+
 /** 插值后是否为空，用于预览态显示浅色占位 */
-export function isEmptyCell(raw: string, values: ContractValues): boolean {
-  const filled = raw.replace(TOKEN, (_, key: string) => (values[key] ?? '').trim())
-  return filled.trim().length === 0
+export function isEmptyCell(raw: string, values: ContractValues, doc?: ContractDocument): boolean {
+  if (!doc) {
+    const filled = raw.replace(TOKEN, (_, key: string) => (values[key] ?? '').trim())
+    return filled.trim().length === 0
+  }
+  return meaningfulLines(raw, values, doc).length === 0
 }
 
 /** 单元格多行内容：逐行插值，并按是否含中日韩汉字判断语种样式 */
@@ -48,14 +62,10 @@ export function cellLines(
   values: ContractValues,
   doc: ContractDocument,
 ): Array<{ text: string; lang: 'ko' | 'zh' }> {
-  return raw
-    .split('\n')
-    .map((line) => interpolate(line, values, doc, 'ko').trim())
-    .filter((line) => line.length > 0)
-    .map((text) => ({
-      text,
-      lang: /[\u4e00-\u9fa5]/.test(text) ? ('zh' as const) : ('ko' as const),
-    }))
+  return meaningfulLines(raw, values, doc).map((text) => ({
+    text,
+    lang: /[\u4e00-\u9fa5]/.test(text) ? ('zh' as const) : ('ko' as const),
+  }))
 }
 
 /** 合并模板默认值，日期字段默认留空由用户选 */
