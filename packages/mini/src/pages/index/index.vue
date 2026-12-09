@@ -29,39 +29,55 @@
           <view class="panel-sub">{{ doc.summary }}</view>
         </view>
 
-        <view v-for="field in doc.fields" :key="field.key" class="field">
-          <view class="field-label">
-            <text>{{ field.zh }}</text>
-            <text v-if="field.required" class="req">*</text>
+        <view v-for="(row, rowIndex) in rows" :key="rowIndex">
+          <view v-if="row.kind === 'group'">
+            <view class="group-head" @click="toggleGroup(row.name)">
+              <text class="group-name">{{ row.name }}</text>
+              <text class="group-toggle">{{ openGroups[row.name] ? '收起' : '展开' }}</text>
+            </view>
+            <view v-if="openGroups[row.name]" class="group-note">
+              <text class="group-note-text">韩文与中文两栏建议对照着改。改完自动保存在本机，换设备或清缓存会丢。</text>
+              <text class="group-reset" @click="resetText">恢复默认文案</text>
+            </view>
           </view>
 
-          <input
-            v-if="field.type === 'text'"
-            v-model="values[field.key]"
-            class="control"
-            :placeholder="field.placeholder || ''"
-            placeholder-class="ph-input"
-          />
-
-          <textarea
-            v-else-if="field.type === 'textarea'"
-            v-model="values[field.key]"
-            class="control control-area"
-            :placeholder="field.placeholder || ''"
-            placeholder-class="ph-input"
-            :auto-height="true"
-          />
-
-          <picker
-            v-else
-            mode="date"
-            :value="values[field.key]"
-            @change="onDateChange(field.key, $event)"
+          <view
+            v-else-if="!row.field.group || openGroups[row.field.group]"
+            class="field"
           >
-            <view class="control date-box" :class="{ 'is-empty': !values[field.key] }">
-              {{ values[field.key] || '选择日期' }}
+            <view class="field-label">
+              <text>{{ row.field.zh }}</text>
+              <text v-if="row.field.required" class="req">*</text>
             </view>
-          </picker>
+
+            <input
+              v-if="row.field.type === 'text'"
+              v-model="values[row.field.key]"
+              class="control"
+              :placeholder="row.field.placeholder || ''"
+              placeholder-class="ph-input"
+            />
+
+            <textarea
+              v-else-if="row.field.type === 'textarea'"
+              v-model="values[row.field.key]"
+              class="control control-area"
+              :placeholder="row.field.placeholder || ''"
+              placeholder-class="ph-input"
+              :auto-height="true"
+            />
+
+            <picker
+              v-else
+              mode="date"
+              :value="values[row.field.key]"
+              @change="onDateChange(row.field.key, $event)"
+            >
+              <view class="control date-box" :class="{ 'is-empty': !values[row.field.key] }">
+                {{ values[row.field.key] || '选择日期' }}
+              </view>
+            </picker>
+          </view>
         </view>
 
         <view class="actions">
@@ -84,12 +100,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import ContractSheet from '../../components/ContractSheet.vue'
 import { templates, findTemplate } from '../../templates'
 import { initialValues } from '../../lib/format'
-import type { ContractValues } from '../../lib/types'
+import type { ContractDocument, ContractField, ContractValues } from '../../lib/types'
 
 const currentId = ref(templates[0].id)
 const doc = computed(() => findTemplate(currentId.value))
@@ -104,31 +120,127 @@ const statusBarHeight = ref(0)
 statusBarHeight.value = uni.getSystemInfoSync().statusBarHeight || 0
 // #endif
 
+type Row = { kind: 'group'; name: string } | { kind: 'field'; field: ContractField }
+
+/** 平铺字段，并按 group 插入折叠标题行 */
+const rows = computed<Row[]>(() => {
+  const out: Row[] = []
+  const seen = new Set<string>()
+  for (const field of doc.value.fields) {
+    if (!field.group) {
+      out.push({ kind: 'field', field })
+      continue
+    }
+    if (!seen.has(field.group)) {
+      seen.add(field.group)
+      out.push({ kind: 'group', name: field.group })
+    }
+    out.push({ kind: 'field', field })
+  }
+  return out
+})
+
+const openGroups = reactive<Record<string, boolean>>({})
+
+function toggleGroup(name: string) {
+  openGroups[name] = !openGroups[name]
+}
+
+/** ---------------- 模板文案：使用者自己改、自己存 ---------------- */
+
+const textStorageKey = (id: string) => `imok:template-text:${id}`
+
+function textKeys(template: ContractDocument) {
+  return template.fields.filter((f) => f.group).map((f) => f.key)
+}
+
+function loadSavedText(template: ContractDocument) {
+  const keys = textKeys(template)
+  if (!keys.length) return
+  let saved: any = null
+  try {
+    saved = uni.getStorageSync(textStorageKey(template.id))
+  } catch {
+    saved = null
+  }
+  if (!saved || typeof saved !== 'object') return
+  for (const key of keys) {
+    if (typeof saved[key] === 'string') values[key] = saved[key]
+  }
+}
+
+function saveText() {
+  const keys = textKeys(doc.value)
+  if (!keys.length) return
+  const payload: Record<string, string> = {}
+  for (const key of keys) payload[key] = values[key] ?? ''
+  try {
+    uni.setStorageSync(textStorageKey(doc.value.id), payload)
+  } catch {
+    // 存储不可用时忽略，不影响生成
+  }
+}
+
+function resetText() {
+  for (const field of doc.value.fields) {
+    if (field.group) values[field.key] = field.defaultValue ?? ''
+  }
+  saveText()
+}
+
+/** ---------------- 字段初始化与模板切换 ---------------- */
+
+let suppressSave = false
+let saveTimer: any = null
+
+watch(
+  values,
+  () => {
+    if (printMode.value) return
+    if (suppressSave) {
+      suppressSave = false
+      return
+    }
+    clearTimeout(saveTimer)
+    saveTimer = setTimeout(saveText, 400)
+  },
+  { deep: true },
+)
+
 function resetValues(templateId: string) {
   const template = findTemplate(templateId)
+  suppressSave = true
   for (const key of Object.keys(values)) delete values[key]
   Object.assign(values, initialValues(template))
 }
 
 resetValues(currentId.value)
+loadSavedText(doc.value)
 
 function selectTemplate(id: string) {
   if (id === currentId.value) return
   currentId.value = id
   resetValues(id)
+  loadSavedText(findTemplate(id))
   statusMsg.value = ''
 }
 
 /** 服务端渲染 PDF 时用：/?print=1&t=<模板id>&d=<encodeURIComponent(json)> */
 onLoad((options: any) => {
-  if (!options) return
-  if (options.t && findTemplate(String(options.t)).id === String(options.t)) {
-    currentId.value = String(options.t)
+  const opts = options || {}
+
+  if (opts.print === '1') printMode.value = true
+
+  if (opts.t && findTemplate(String(opts.t)).id === String(opts.t)) {
+    currentId.value = String(opts.t)
     resetValues(currentId.value)
   }
-  if (options.print === '1') printMode.value = true
-  if (options.d) {
-    const parsed = parsePayload(String(options.d))
+
+  // 服务端渲染必须用请求带来的值，不读本机保存的文案
+  if (!printMode.value) loadSavedText(doc.value)
+
+  if (opts.d) {
+    const parsed = parsePayload(String(opts.d))
     if (parsed) Object.assign(values, parsed)
   }
 })
@@ -347,6 +459,49 @@ function downloadPdf() {
 .req {
   margin-left: 3px;
   color: #d9534f;
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+  padding: 8px 10px;
+  background: #f2f4f7;
+  border-radius: 6px;
+}
+
+.group-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #3d454f;
+}
+
+.group-toggle {
+  font-size: 11px;
+  color: #2f6cd0;
+}
+
+.group-note {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: #fbfaf4;
+  border: 1px solid #efe8d4;
+  border-radius: 6px;
+}
+
+.group-note-text {
+  display: block;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #8a7b53;
+}
+
+.group-reset {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 11px;
+  color: #2f6cd0;
 }
 
 .control {

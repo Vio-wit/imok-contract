@@ -6,8 +6,8 @@
       <view v-else-if="block.type === 'subtitle'" class="sheet-subtitle">{{ block.text }}</view>
 
       <view v-else-if="block.type === 'banner'" class="sheet-banner">
-        <view class="ko">{{ block.ko }}</view>
-        <view class="zh">{{ block.zh }}</view>
+        <view class="ko">{{ text(block.ko, 'ko') }}</view>
+        <view class="zh">{{ text(block.zh, 'zh') }}</view>
       </view>
 
       <view v-else-if="block.type === 'section'" class="sheet-section">
@@ -46,18 +46,18 @@
         <view v-for="(item, itemIndex) in block.items" :key="itemIndex" class="clause">
           <view class="ko">
             <text v-if="item.leadKo" class="lead">{{ item.leadKo }}</text>
-            <text>{{ item.ko }}</text>
+            <text>{{ text(item.ko, 'ko') }}</text>
           </view>
           <view class="zh">
             <text v-if="item.leadZh" class="lead">{{ item.leadZh }}</text>
-            <text>{{ item.zh }}</text>
+            <text>{{ text(item.zh, 'zh') }}</text>
           </view>
         </view>
       </view>
 
       <view v-else-if="block.type === 'statement'" class="sheet-statement">
-        <view class="ko">{{ block.ko }}</view>
-        <view class="zh">{{ block.zh }}</view>
+        <view class="ko">{{ text(block.ko, 'ko') }}</view>
+        <view class="zh">{{ text(block.zh, 'zh') }}</view>
       </view>
 
       <view v-else-if="block.type === 'sign'" class="sheet-sign">
@@ -91,7 +91,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { ContractDocument, ContractValues, GridCell } from '../lib/types'
-import { formatDate, cellLines, isEmptyCell } from '../lib/format'
+import { formatDate, cellLines, isEmptyCell, interpolate } from '../lib/format'
 
 const props = withDefaults(
   defineProps<{
@@ -128,6 +128,11 @@ function emptyCell(raw: string) {
 
 function lines(raw: string) {
   return cellLines(raw, props.values, props.doc)
+}
+
+/** 段落类文案支持 `$字段` 引用，方便把条款文本交给使用者自己改 */
+function text(raw: string, lang: 'ko' | 'zh') {
+  return interpolate(raw, props.values, props.doc, lang)
 }
 </script>
 

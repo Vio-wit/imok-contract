@@ -10,6 +10,8 @@ export interface ContractField {
   placeholder?: string
   required?: boolean
   defaultValue?: string
+  /** 归入某个折叠分组，例如「模板文案」。分组内的字段会被记住在本机 */
+  group?: string
 }
 
 export interface GridCell {
