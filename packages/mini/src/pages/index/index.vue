@@ -85,6 +85,25 @@
           <button class="btn btn-primary" @click="downloadPdf">下载 PDF</button>
         </view>
 
+        <view class="api-block">
+          <view class="api-head" @click="showApi = !showApi">
+            <text class="api-title">服务地址</text>
+            <text class="api-toggle">{{ showApi ? '收起' : '展开' }}</text>
+          </view>
+          <view v-if="showApi" class="api-body">
+            <input
+              v-model="apiInput"
+              class="control api-input"
+              placeholder="http://127.0.0.1:5181"
+              placeholder-class="ph-input"
+            />
+            <view class="api-foot">
+              <text class="api-note">留空即恢复默认。换电脑或换网络后改这里，不用重新装。</text>
+              <text class="api-save" @click="saveApiBase">保存</text>
+            </view>
+          </view>
+        </view>
+
         <view class="hint" v-if="statusMsg">{{ statusMsg }}</view>
       </view>
 
@@ -105,6 +124,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import ContractSheet from '../../components/ContractSheet.vue'
 import { templates, findTemplate } from '../../templates'
 import { initialValues } from '../../lib/format'
+import { getApiBase, setApiBase, pdfEndpoint } from '../../lib/config'
 import type { ContractDocument, ContractField, ContractValues } from '../../lib/types'
 
 const currentId = ref(templates[0].id)
@@ -289,13 +309,24 @@ function fillSample() {
   })
 }
 
-/** 服务端地址：本地开发指向本机 5181，部署后改这里 */
-const PDF_API = 'http://127.0.0.1:5181/api/pdf'
+/**
+ * 服务端地址不再硬编码：见 lib/config.ts
+ * 解析顺序为 本机保存 > 编译时 VITE_PDF_API > 默认 http://127.0.0.1:5181
+ */
+const apiInput = ref(getApiBase())
+const showApi = ref(false)
+
+function saveApiBase() {
+  setApiBase(apiInput.value)
+  apiInput.value = getApiBase()
+  statusMsg.value = apiInput.value ? '服务地址已保存：' + apiInput.value : '已恢复默认地址'
+}
 
 function downloadPdf() {
+  const api = pdfEndpoint()
   // #ifdef H5
   statusMsg.value = '正在生成…'
-  fetch(PDF_API, {
+  fetch(api, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ templateId: doc.value.id, values }),
@@ -319,7 +350,7 @@ function downloadPdf() {
   // #ifndef H5
   statusMsg.value = '正在生成…'
   uni.request({
-    url: PDF_API,
+    url: api,
     method: 'POST',
     data: { templateId: doc.value.id, values },
     responseType: 'arraybuffer',
@@ -584,6 +615,57 @@ function downloadPdf() {
   font-size: 11px;
   line-height: 1.6;
   color: #8a96a3;
+}
+
+.api-block {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px dashed #e6e9ee;
+}
+
+.api-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.api-title {
+  font-size: 11px;
+  color: #8a96a3;
+}
+
+.api-toggle {
+  font-size: 11px;
+  color: #2f6cd0;
+}
+
+.api-body {
+  margin-top: 8px;
+}
+
+.api-input {
+  font-size: 12px;
+}
+
+.api-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.api-note {
+  flex: 1;
+  font-size: 10px;
+  line-height: 1.6;
+  color: #9aa4ae;
+}
+
+.api-save {
+  flex: 0 0 auto;
+  margin-left: 10px;
+  font-size: 11px;
+  color: #2f6cd0;
 }
 
 .preview {
