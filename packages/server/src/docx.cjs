@@ -13,6 +13,7 @@ const ROOT = path.resolve(__dirname, '../../..')
 const MASTER_ROOT = process.env.MASTER_ROOT || path.join(ROOT, 'packages', 'masters')
 const FILL_SCRIPT = path.join(ROOT, 'tools', 'fill_docx.py')
 const CONVERT_SCRIPT = path.join(ROOT, 'tools', 'docx2pdf.ps1')
+const PNG_SCRIPT = path.join(ROOT, 'tools', 'pdf2png.py')
 const PYTHON = process.env.PYTHON_BIN || 'python'
 const POWERSHELL = process.env.POWERSHELL_BIN || 'powershell'
 
@@ -68,4 +69,29 @@ function generatePdf(templateId, values) {
   }
 }
 
-module.exports = { generatePdf, readSpec }
+/**
+ * 生成一张预览图：把填好的 PDF 每页竖着拼起来。
+ * 小程序跑不动 PDF 预览，网页这边也不需要重新排一遍版。
+ * @returns {{ png: Buffer, pages: number }}
+ */
+function previewPng(templateId, values) {
+  const out = generatePdf(templateId, values)
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'imok-preview-'))
+  const pdfFile = path.join(work, 'out.pdf')
+  const pngFile = path.join(work, 'out.png')
+  try {
+    fs.writeFileSync(pdfFile, out.pdf)
+    const pagesOut = execFileSync(PYTHON, [PNG_SCRIPT, pdfFile, pngFile, '2'], {
+      encoding: 'utf8',
+      timeout: 120000,
+    })
+    return {
+      png: fs.readFileSync(pngFile),
+      pages: Number(String(pagesOut).trim()) || out.pages,
+    }
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true })
+  }
+}
+
+module.exports = { generatePdf, previewPng, readSpec }

@@ -8,7 +8,7 @@
  */
 const http = require('node:http')
 const { chromium } = require('playwright-core')
-const { generatePdf, readSpec } = require('./docx.cjs')
+const { generatePdf, previewPng, readSpec } = require('./docx.cjs')
 
 const PORT = Number(process.env.PORT || 5181)
 const WEB_BASE = process.env.WEB_BASE || 'http://127.0.0.1:5180/'
@@ -32,6 +32,8 @@ function setCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  // 跨端口时浏览器默认读不到自定义响应头，页数就没法显示
+  res.setHeader('Access-Control-Expose-Headers', 'X-Master-Pages, X-Sheet-Pages')
 }
 
 async function readBody(req) {
@@ -118,6 +120,35 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
       res.end(String((err && err.message) || err))
+    }
+    return
+  }
+
+  // 母版路线：把成品渲染成图给网页预览，四页竖着拼一张
+  if (req.method === 'GET' && req.url.startsWith('/api/preview')) {
+    const query = new URL(req.url, 'http://127.0.0.1')
+    const templateId = query.searchParams.get('t') || 'busan'
+    let values = {}
+    try {
+      values = JSON.parse(query.searchParams.get('d') || '{}')
+    } catch {
+      values = {}
+    }
+
+    try {
+      const out = previewPng(templateId, values)
+      res.writeHead(200, {
+        'Content-Type': 'image/png',
+        'Content-Length': out.png.length,
+        'Cache-Control': 'no-store',
+        'X-Master-Pages': String(out.pages),
+      })
+      res.end(out.png)
+      console.log(`[preview] ${templateId} ${out.png.length} bytes, ${out.pages} page(s)`)
+    } catch (err) {
+      console.error('[preview] failed:', err)
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('preview failed: ' + String((err && err.message) || err))
     }
     return
   }

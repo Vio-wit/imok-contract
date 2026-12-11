@@ -6,7 +6,7 @@
           <text class="brand-mark">IMOK</text>
           <text class="brand-name">合同生成器</text>
         </view>
-        <view class="meta">单页 A4 · 中韩对照</view>
+        <view class="meta">{{ doc.master ? '母版原件 · 4 页 A4' : '单页 A4 · 中韩对照' }}</view>
       </view>
     </view>
 
@@ -68,13 +68,27 @@
             />
 
             <picker
+              v-else-if="row.field.type === 'select'"
+              mode="selector"
+              :range="row.field.options || []"
+              :value="selectIndex(row.field)"
+              @change="onSelectChange(row.field.key, $event)"
+            >
+              <view class="control date-box" :class="{ 'is-empty': !values[row.field.key] }">
+                <text class="control-text">{{ values[row.field.key] || '请选择' }}</text>
+                <text class="caret">▾</text>
+              </view>
+            </picker>
+
+            <picker
               v-else
               mode="date"
               :value="values[row.field.key]"
               @change="onDateChange(row.field.key, $event)"
             >
               <view class="control date-box" :class="{ 'is-empty': !values[row.field.key] }">
-                {{ values[row.field.key] || '选择日期' }}
+                <text class="control-text">{{ values[row.field.key] || '选择日期' }}</text>
+                <text class="caret">▾</text>
               </view>
             </picker>
           </view>
@@ -108,7 +122,25 @@
       </view>
 
       <view class="preview">
-        <view class="paper-wrap">
+        <!-- 母版路线：预览就是服务端按客户原件排出来的成品图 -->
+        <view v-if="doc.master" class="master-preview">
+          <view class="master-bar">
+            <text class="master-note">
+              {{ previewPages ? previewPages + ' 页 · 与原件同版式' : '尚未预览' }}
+            </text>
+            <text class="master-refresh" @click="refreshPreview">
+              {{ previewing ? '生成中…' : '刷新预览' }}
+            </text>
+          </view>
+          <image v-if="previewSrc" class="master-image" :src="previewSrc" mode="widthFix" />
+          <view v-else class="master-empty">
+            <text class="master-empty-text">
+              填完左侧字段后点「刷新预览」，这里显示成品的整页效果；签正式件时再点「下载 PDF」。
+            </text>
+          </view>
+        </view>
+
+        <view v-else class="paper-wrap">
           <view class="paper-scaler">
             <ContractSheet :doc="doc" :values="values" />
           </view>
@@ -124,7 +156,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import ContractSheet from '../../components/ContractSheet.vue'
 import { templates, findTemplate } from '../../templates'
 import { initialValues } from '../../lib/format'
-import { getApiBase, setApiBase, pdfEndpoint } from '../../lib/config'
+import { getApiBase, setApiBase, pdfEndpoint, docxEndpoint, previewEndpoint } from '../../lib/config'
 import type { ContractDocument, ContractField, ContractValues } from '../../lib/types'
 
 const currentId = ref(templates[0].id)
@@ -252,6 +284,66 @@ function selectTemplate(id: string) {
   resetValues(id)
   loadSavedText(findTemplate(id))
   statusMsg.value = ''
+  clearPreview()
+}
+
+/** ---------------- 母版路线：预览与下载 ---------------- */
+
+const previewSrc = ref('')
+const previewPages = ref(0)
+const previewing = ref(false)
+
+function clearPreview() {
+  // #ifdef H5
+  if (previewSrc.value.startsWith('blob:')) URL.revokeObjectURL(previewSrc.value)
+  // #endif
+  previewSrc.value = ''
+  previewPages.value = 0
+}
+
+function selectIndex(field: ContractField): number {
+  const list = field.options || []
+  const at = list.indexOf(values[field.key] ?? '')
+  return at < 0 ? 0 : at
+}
+
+function onSelectChange(key: string, e: any) {
+  const field = doc.value.fields.find((f) => f.key === key)
+  const list = field?.options || []
+  const at = Number(e.detail.value)
+  values[key] = list[at] ?? ''
+}
+
+/** 生成一次预览图。母版路线没有本地排版，只能让服务端出一张成品图。 */
+function refreshPreview() {
+  const master = doc.value.master
+  if (!master || previewing.value) return
+  previewing.value = true
+  statusMsg.value = ''
+  const url = previewEndpoint(master, { ...values })
+
+  // #ifdef H5
+  fetch(url)
+    .then(async (res) => {
+      if (!res.ok) throw new Error(await res.text())
+      const pages = res.headers.get('X-Master-Pages')
+      if (pages) previewPages.value = Number(pages)
+      const blob = await res.blob()
+      if (previewSrc.value.startsWith('blob:')) URL.revokeObjectURL(previewSrc.value)
+      previewSrc.value = URL.createObjectURL(blob)
+    })
+    .catch((e) => {
+      statusMsg.value = '预览失败：' + String(e.message || e)
+    })
+    .finally(() => {
+      previewing.value = false
+    })
+  // #endif
+
+  // #ifndef H5
+  previewSrc.value = url + '&_=' + Date.now()
+  previewing.value = false
+  // #endif
 }
 
 /** 服务端渲染 PDF 时用：/?print=1&t=<模板id>&d=<encodeURIComponent(json)> */
@@ -293,6 +385,24 @@ function onDateChange(key: string, e: any) {
 
 /** 示例数据全部为虚构值，仅用于看版式，不代表任何真实客户 */
 function fillSample() {
+  if (doc.value.master) {
+    Object.assign(values, {
+      artistName: '李佳',
+      phone: '13800000000',
+      xhsName: 'jia_daily',
+      xhsId: '0000000000',
+      fans: '1.2万',
+      dianpingName: 'jia_daily',
+      store: '初豚爆炸（西面店）',
+      valueKrw: '80000',
+      valueCny: '428',
+      experienceDate: '2026-12-18',
+      dateA: '2026-12-11',
+      dateB: '2026-12-11',
+    })
+    return
+  }
+
   const partner =
     doc.value.id === 'dewyd-checkin'
       ? { hospitalKo: '샘플의원', hospitalZh: 'SAMPLE CLINIC' }
@@ -323,6 +433,12 @@ function saveApiBase() {
 }
 
 function downloadPdf() {
+  // 母版路线走另一条接口：填进客户原件再转 PDF
+  if (doc.value.master) {
+    downloadMasterPdf(doc.value.master)
+    return
+  }
+
   const api = pdfEndpoint()
   // #ifdef H5
   statusMsg.value = '正在生成…'
@@ -372,6 +488,71 @@ function downloadPdf() {
         success: () => {
           uni.openDocument({ filePath, fileType: 'pdf', showMenu: true })
           statusMsg.value = '已生成'
+        },
+        fail: (err) => {
+          statusMsg.value = '写入失败：' + err.errMsg
+        },
+      })
+    },
+    fail: (err) => {
+      statusMsg.value = '请求失败：' + err.errMsg
+    },
+  })
+  // #endif
+}
+
+/** 母版路线的下载：POST /api/docx，页数从响应头读 */
+function downloadMasterPdf(master: string) {
+  const api = docxEndpoint()
+  const payload = { templateId: master, values: { ...values } }
+  const name = `${values.artistName || 'draft'}-釜山体验团协议`
+
+  // #ifdef H5
+  statusMsg.value = '正在生成…'
+  fetch(api, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+    .then(async (res) => {
+      if (!res.ok) throw new Error(await res.text())
+      const pages = res.headers.get('X-Master-Pages')
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${name}.pdf`
+      a.click()
+      URL.revokeObjectURL(url)
+      statusMsg.value = pages ? `已下载 · ${pages} 页` : '已下载'
+    })
+    .catch((e) => {
+      statusMsg.value = '生成失败：' + String(e.message || e)
+    })
+  // #endif
+
+  // #ifndef H5
+  statusMsg.value = '正在生成…'
+  uni.request({
+    url: api,
+    method: 'POST',
+    data: payload,
+    responseType: 'arraybuffer',
+    success: (res) => {
+      if (res.statusCode !== 200) {
+        statusMsg.value = '生成失败：' + res.statusCode
+        return
+      }
+      const pages = res.header && (res.header['X-Master-Pages'] || res.header['x-master-pages'])
+      const fs = uni.getFileSystemManager()
+      const stamp = String(Date.now()).slice(-8)
+      const filePath = `${uni.env.USER_DATA_PATH}/${master}-${stamp}.pdf`
+      fs.writeFile({
+        filePath,
+        data: res.data as ArrayBuffer,
+        success: () => {
+          uni.openDocument({ filePath, fileType: 'pdf', showMenu: true })
+          statusMsg.value = pages ? `已生成 · ${pages} 页` : '已生成'
         },
         fail: (err) => {
           statusMsg.value = '写入失败：' + err.errMsg
@@ -569,7 +750,23 @@ function downloadPdf() {
 .date-box {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   color: #14181d;
+}
+
+.control-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.caret {
+  flex: 0 0 auto;
+  margin-left: 6px;
+  font-size: 11px;
+  color: #9aa4ae;
 }
 
 .date-box.is-empty {
@@ -677,6 +874,53 @@ function downloadPdf() {
   justify-content: center;
   align-items: flex-start;
   padding-bottom: 20px;
+}
+
+/* 母版路线的预览：一张服务端渲染的成品图 */
+.master-preview {
+  width: 100%;
+  max-width: 660px;
+}
+
+.master-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(20, 24, 29, 0.06);
+}
+
+.master-note {
+  font-size: 12px;
+  color: #6b7683;
+}
+
+.master-refresh {
+  font-size: 12px;
+  color: #2f6cd0;
+}
+
+.master-image {
+  display: block;
+  width: 100%;
+  background: #fff;
+  box-shadow: 0 4px 18px rgba(20, 24, 29, 0.12);
+}
+
+.master-empty {
+  padding: 40px 20px;
+  background: #fff;
+  border: 1px dashed #d8dee6;
+  border-radius: 8px;
+}
+
+.master-empty-text {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #8a96a3;
 }
 
 /* scale 只改视觉不改占位，外层必须有等比例尺寸盒 */

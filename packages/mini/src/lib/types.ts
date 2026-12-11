@@ -1,15 +1,18 @@
 /** 合同文档模型。与 imok-platform 的 contractDoc.ts 同构，抽出到 core 前先放这里。 */
 
-export type FieldType = 'text' | 'date' | 'textarea'
+export type FieldType = 'text' | 'date' | 'textarea' | 'select'
 
 export interface ContractField {
   key: string
+  /** 韩文标签。母版路线的模板只有中文，这里留空 */
   ko: string
   zh: string
   type: FieldType
   placeholder?: string
   required?: boolean
   defaultValue?: string
+  /** select 用：可选值列表 */
+  options?: string[]
   /** 归入某个折叠分组，例如「模板文案」。分组内的字段会被记住在本机 */
   group?: string
 }
@@ -48,6 +51,11 @@ export interface ContractDocument {
   name: string
   layout?: 'default' | 'dewyd'
   summary: string
+  /**
+   * 母版路线的模板：给出母版 id，出 PDF 走 POST /api/docx，
+   * 网页只负责表单，纸张预览改成服务端渲染的图片。
+   */
+  master?: string
   fields: ContractField[]
   blocks: ContractBlock[]
 }

@@ -42,3 +42,14 @@ export function setApiBase(base: string) {
 export function pdfEndpoint(): string {
   return getApiBase() + '/api/pdf'
 }
+
+/** 母版路线：客户原件填字后转 PDF */
+export function docxEndpoint(): string {
+  return getApiBase() + '/api/docx'
+}
+
+/** 母版路线：把填好的成品渲染成图片，给网页当预览 */
+export function previewEndpoint(templateId: string, values: Record<string, string>): string {
+  const d = encodeURIComponent(JSON.stringify(values))
+  return `${getApiBase()}/api/preview?t=${encodeURIComponent(templateId)}&d=${d}`
+}
