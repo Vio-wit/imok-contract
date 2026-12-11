@@ -77,7 +77,7 @@
         </view>
         <view class="grid-row">
           <view class="grid-cell sign-date">
-            <text>{{ formatDate(values[block.dateField] || '', 'ko') }}</text>
+            <text class="line">{{ formatDate(values[block.dateField] || '', 'ko') }}</text>
             <text class="zh">{{ formatDate((block.confirmField ? values[block.confirmField] : '') || values[block.dateField] || '', 'zh') }}</text>
           </view>
           <view class="grid-cell sign-name">{{ values[block.nameField] || '' }}</view>
@@ -287,7 +287,8 @@ function text(raw: string, lang: 'ko' | 'zh') {
   background: #f5f7f9;
 }
 
-.sheet-sign .sign-date text {
+/* 组件 wxss 不允许标签选择器，这里改成给内层文本单独加 class */
+.sheet-sign .sign-date .line {
   display: block;
 }
 

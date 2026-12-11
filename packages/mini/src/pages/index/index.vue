@@ -341,8 +341,42 @@ function refreshPreview() {
   // #endif
 
   // #ifndef H5
-  previewSrc.value = url + '&_=' + Date.now()
-  previewing.value = false
+  // 小程序 <image> 不再接受 http 远程地址：先把 PNG 下到本地，再用本地路径渲染；
+  // 顺带从响应头拿到页数，右上角才能显示「N 页 · 与原件同版式」。
+  uni.request({
+    url,
+    method: 'GET',
+    responseType: 'arraybuffer',
+    success: (res) => {
+      if (res.statusCode !== 200) {
+        statusMsg.value = '预览失败：' + res.statusCode
+        previewing.value = false
+        return
+      }
+      const pages = res.header && (res.header['X-Master-Pages'] || res.header['x-master-pages'])
+      if (pages) previewPages.value = Number(pages)
+      const fs = uni.getFileSystemManager()
+      const filePath = `${uni.env.USER_DATA_PATH}/${master}-preview-${Date.now()}.png`
+      fs.writeFile({
+        filePath,
+        data: res.data as ArrayBuffer,
+        success: () => {
+          previewSrc.value = filePath
+          statusMsg.value = ''
+        },
+        fail: (err) => {
+          statusMsg.value = '预览写入失败：' + err.errMsg
+        },
+        complete: () => {
+          previewing.value = false
+        },
+      })
+    },
+    fail: (err) => {
+      statusMsg.value = '预览失败：' + err.errMsg
+      previewing.value = false
+    },
+  })
   // #endif
 }
 
