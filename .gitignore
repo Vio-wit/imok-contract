@@ -10,3 +10,11 @@ Thumbs.db
 
 # 本地预览与真实合同样例，含客户信息，禁止入库
 _preview/
+
+# 客户合同母版：含真实主体信息、公章与签名样本，只在本机放置
+packages/masters/*/master.docx
+packages/masters/*/*.docx
+packages/masters/*/local.json
+
+# 一次填写用的值文件
+*.values.json

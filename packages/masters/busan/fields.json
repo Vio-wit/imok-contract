@@ -1,0 +1,141 @@
+{
+  "id": "busan",
+  "name": "釜山商家体验团达人合作协议",
+  "master": "master.docx",
+  "note": "母版是客户原件，含真实主体信息与印章样本，不进公开仓库（见 .gitignore）。本文件只描述填写规则。",
+  "fields": [
+    {
+      "key": "artistName",
+      "label": "达人姓名",
+      "type": "text",
+      "placeholder": "与手写签名一致",
+      "fill": {
+        "anchor": "乙方（达人）：",
+        "occurrence": 1,
+        "group": 0
+      }
+    },
+    {
+      "key": "phone",
+      "label": "联系电话",
+      "type": "text",
+      "fill": {
+        "anchor": "联系电话：",
+        "occurrence": 2,
+        "group": 0
+      }
+    },
+    {
+      "key": "xhsName",
+      "label": "小红书账号名",
+      "type": "text",
+      "fill": {
+        "anchor": "小红书账号名：",
+        "occurrence": 1,
+        "group": 0
+      }
+    },
+    {
+      "key": "xhsId",
+      "label": "小红书账号 ID",
+      "type": "text",
+      "fill": {
+        "anchor": "账号ID：",
+        "occurrence": 1,
+        "group": 0
+      }
+    },
+    {
+      "key": "fans",
+      "label": "粉丝数量",
+      "type": "text",
+      "placeholder": "如 1.2万",
+      "fill": {
+        "anchor": "粉丝数量：",
+        "occurrence": 1,
+        "group": 0
+      }
+    },
+    {
+      "key": "dianpingName",
+      "label": "大众点评账号名",
+      "type": "text",
+      "fill": {
+        "anchor": "大众点评账号名：",
+        "occurrence": 1,
+        "group": 0
+      }
+    },
+    {
+      "key": "store",
+      "label": "体验门店",
+      "type": "select",
+      "options": [
+        "初豚爆炸（西面店）",
+        "广安里 Anytime NYC 大排档",
+        "釜山胡同排骨店",
+        "Ohmysunglass 展厅",
+        "凡一烤鸡",
+        "海云台 HappyBottle",
+        "广安里蟹房食堂",
+        "德州两只炸鸡 Marine City 店",
+        "釜山二妓台烤鱼店"
+      ],
+      "fill": {
+        "mode": "checklist"
+      }
+    },
+    {
+      "key": "valueKrw",
+      "label": "权益价值（韩元）",
+      "type": "text",
+      "placeholder": "如 80000",
+      "fill": {
+        "anchor": "体验权益总价值：",
+        "occurrence": 1,
+        "group": 0
+      }
+    },
+    {
+      "key": "valueCny",
+      "label": "折合人民币",
+      "type": "text",
+      "placeholder": "如 428",
+      "fill": {
+        "anchor": "体验权益总价值：",
+        "occurrence": 1,
+        "group": 1
+      }
+    },
+    {
+      "key": "experienceDate",
+      "label": "体验日期",
+      "type": "date",
+      "fill": {
+        "anchor": "体验日期：",
+        "occurrence": 1,
+        "mode": "date"
+      }
+    },
+    {
+      "key": "dateA",
+      "label": "甲方签署日期",
+      "type": "date",
+      "fill": {
+        "anchor": "日期：",
+        "occurrence": 2,
+        "mode": "date"
+      }
+    },
+    {
+      "key": "dateB",
+      "label": "乙方签署日期",
+      "type": "date",
+      "fill": {
+        "anchor": "日期：",
+        "occurrence": 3,
+        "mode": "date"
+      }
+    }
+  ]
+}

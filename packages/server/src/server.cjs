@@ -8,6 +8,7 @@
  */
 const http = require('node:http')
 const { chromium } = require('playwright-core')
+const { generatePdf, readSpec } = require('./docx.cjs')
 
 const PORT = Number(process.env.PORT || 5181)
 const WEB_BASE = process.env.WEB_BASE || 'http://127.0.0.1:5180/'
@@ -103,6 +104,48 @@ const server = http.createServer(async (req, res) => {
       res.end('pdf failed: ' + String((err && err.message) || err))
     } finally {
       if (page) await page.close().catch(() => {})
+    }
+    return
+  }
+
+  // 字段表：小程序端拿到它就能渲染表单，不用在前端再抄一份
+  const specMatch = req.method === 'GET' && req.url.match(/^\/api\/masters\/([a-zA-Z0-9_-]+)$/)
+  if (specMatch) {
+    try {
+      const spec = readSpec(specMatch[1])
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
+      res.end(JSON.stringify(spec))
+    } catch (err) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end(String((err && err.message) || err))
+    }
+    return
+  }
+
+  // 母版路线：填进客户原件，再交给 Word 转 PDF
+  if (req.method === 'POST' && req.url === '/api/docx') {
+    let payload
+    try {
+      payload = JSON.parse(await readBody(req))
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('invalid json')
+      return
+    }
+
+    try {
+      const out = generatePdf(payload.templateId || 'busan', payload.values || {})
+      res.writeHead(200, {
+        'Content-Type': 'application/pdf',
+        'Content-Length': out.pdf.length,
+        'X-Master-Pages': String(out.pages),
+      })
+      res.end(out.pdf)
+      console.log(`[docx] ${payload.templateId} ${out.pdf.length} bytes, ${out.pages} page(s)`)
+    } catch (err) {
+      console.error('[docx] failed:', err)
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('docx failed: ' + String((err && err.message) || err))
     }
     return
   }
