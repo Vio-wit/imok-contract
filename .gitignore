@@ -18,3 +18,7 @@ packages/masters/*/local.json
 
 # 一次填写用的值文件
 *.values.json
+
+# 对外汇报件：正文含客户合同截图（甲方名称、信用代码、联系人电话），只在本机交付
+docs/*.docx
+docs/*.pdf
